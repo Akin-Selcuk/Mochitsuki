@@ -195,6 +195,12 @@ private fun failureItems(): List<SettingsItem> {
 @Composable
 private fun relatedItems(navController: NavController): List<SettingsItem> = listOf(
     linkItem(
+        key = "Linked local files flac music folder",
+        title = stringResource(R.string.local_link_settings_title),
+        icon = painterResource(R.drawable.sd_card),
+        onClick = { navController.navigate(LinkedFilesRoute) },
+    ),
+    linkItem(
         key = "Transition crossfade",
         title = stringResource(R.string.transition_title),
         icon = painterResource(R.drawable.linear_scale),

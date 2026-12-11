@@ -138,6 +138,7 @@ fun PlayerActionMenu(
     var showPlaybackSpeed by remember { mutableStateOf(false) }
     var showLyricsEditor by remember { mutableStateOf(false) }
     var showLyricsProvider by remember { mutableStateOf(false) }
+    var showLocalFile by remember { mutableStateOf(false) }
     var showLyricsTranslation by remember { mutableStateOf(false) }
     var showLyricsOffset by remember { mutableStateOf(false) }
     var showSkinCustomise by remember { mutableStateOf(false) }
@@ -333,6 +334,15 @@ fun PlayerActionMenu(
                             onDismiss()
                         },
                     )
+                    // a youtube music song can play from the user's own file; an imported file already is one
+                    if (currentMetadata != null && currentMetadata?.localUri == null && currentMetadata?.id?.startsWith("LOCAL_") == false) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        MenuRow(
+                            icon = R.drawable.sd_card,
+                            title = stringResource(R.string.local_link_menu),
+                            onClick = { showLocalFile = true },
+                        )
+                    }
                     Spacer(modifier = Modifier.height(8.dp))
                     MenuRow(
                         icon = R.drawable.queue_music,
@@ -660,6 +670,19 @@ fun PlayerActionMenu(
     }
     if (showLyricsProvider) {
         LyricsProviderSheet(onDismiss = { showLyricsProvider = false })
+    }
+    if (showLocalFile) {
+        currentMetadata?.let { song ->
+            com.mochyy.mochymusic.ui.menu.LocalFileMenuSheet(
+                song = com.mochyy.mochymusic.locallink.SongQuery(
+                    songId = song.id,
+                    title = song.title,
+                    artists = song.artists.map { it.name },
+                    durationSec = song.duration,
+                ),
+                onDismiss = { showLocalFile = false },
+            )
+        }
     }
     if (showSkinCustomise) {
         SkinCustomiseSheet(onDismiss = { showSkinCustomise = false })

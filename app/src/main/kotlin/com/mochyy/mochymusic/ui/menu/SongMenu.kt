@@ -654,6 +654,32 @@ fun SongMenu(
                             )
                         )
                     }
+                    // a youtube music song can play from the user's own file; imported files already are one
+                    if (!song.song.isLocal && !song.id.startsWith("LOCAL_")) {
+                        add(
+                            Material3MenuItemData(
+                                title = { Text(text = stringResource(R.string.local_link_menu)) },
+                                description = { Text(text = stringResource(R.string.local_link_menu_desc)) },
+                                icon = {
+                                    Icon(
+                                        painter = painterResource(R.drawable.sd_card),
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    menuState.showLocalFileSheet(
+                                        com.mochyy.mochymusic.locallink.SongQuery(
+                                            songId = song.id,
+                                            title = song.song.title,
+                                            artists = song.artists.map { it.name },
+                                            durationSec = song.song.duration,
+                                        ),
+                                        onDone = onDismiss,
+                                    )
+                                }
+                            )
+                        )
+                    }
                     add(
                         Material3MenuItemData(
                             title = { Text(text = stringResource(R.string.refetch)) },

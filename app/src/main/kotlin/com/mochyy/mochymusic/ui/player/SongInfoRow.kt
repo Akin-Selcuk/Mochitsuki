@@ -361,8 +361,12 @@ private fun SongLines(
             playerConnection.streamFacts(mediaId)
         }.collectAsState(initial = null)
         val larp = rememberLarpMode()
+        // a youtube music song playing from the user's own file says so, with the file's format, whether or not the format badge is on
+        val linkedFiles by com.mochyy.mochymusic.locallink.LocalLinks.playing.collectAsState()
+        val linkedLabel = linkedFiles[mediaId]
         val badge = when {
             larp != null -> larpBadgeText(larp)
+            linkedLabel != null -> androidx.compose.ui.res.stringResource(R.string.local_link_badge, linkedLabel)
             showFormatBadge -> streamBadgeText(facts, showSampleRate)
             else -> null
         }

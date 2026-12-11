@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- youtube music songs that play from the user's own files (locallink/) -->
+<resources>
+    <string name="local_link_badge">LOCAL · %1$s</string>
+    <string name="local_link_fell_back">Couldn\'t read your file · playing the stream</string>
+
+    <string name="local_link_menu">Change local file…</string>
+    <string name="local_link_menu_desc">Play this song from your own file</string>
+    <string name="local_link_sheet_title">Local file</string>
+    <string name="local_link_current">Linked to %1$s</string>
+    <string name="local_link_none">Not linked · plays the stream</string>
+    <string name="local_link_looking">Looking through your files…</string>
+    <string name="local_link_no_candidates">No files to suggest yet. Pick a music folder in Settings › Playback › Linked local files, or browse for a file.</string>
+    <string name="local_link_browse">Browse…</string>
+    <string name="local_link_unlink">Unlink</string>
+    <string name="local_link_score">%1$d%% match</string>
+    <string name="local_link_linked_toast">%1$s now plays from your file</string>
+    <string name="local_link_unlinked_toast">%1$s plays the stream again</string>
+    <string name="local_link_pick_failed">Couldn\'t read that file</string>
+
+    <string name="local_link_settings_title">Linked local files</string>
+    <string name="local_link_about">YouTube Music songs play from your own files when one matches. Lyrics, animated covers and recommendations keep working as they do for the stream.</string>
+    <string name="local_link_folder">Music folder</string>
+    <string name="local_link_folder_none">None picked</string>
+    <string name="local_link_rescan">Rescan</string>
+    <string name="local_link_scanning">Scanning %1$d of %2$d</string>
+    <string name="local_link_scan_done">%1$d files · %2$d new links</string>
+    <string name="local_link_scan_truncated"> · stopped at 5,000 files</string>
+    <string name="local_link_scan_failed">The scan didn\'t finish, try again</string>
+    <string name="local_link_counts">%1$d files · %2$d songs linked</string>
+    <string name="local_link_review">Review matches</string>
+    <string name="local_link_review_empty">Nothing to check. Every automatic match was a confident one.</string>
+    <string name="local_link_review_line">%1$s · %2$d%% match</string>
+    <string name="local_link_keep">Keep</string>
+    <string name="local_link_change">Change</string>
+</resources>

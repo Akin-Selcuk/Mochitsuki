@@ -1063,6 +1063,8 @@ class MusicService :
     override fun onCreate() {
         super.onCreate()
         isRunning = true
+        // which youtube music songs have a linked file, for offline mode's "can this play" check
+        com.mochyy.mochymusic.locallink.LocalLinks.start(this)
 
         playerInitialized.value = false
 
@@ -3941,6 +3943,22 @@ class MusicService :
             failStream()
             return
         }
+        // a youtube music song playing from its linked file: the file broke, so the same song carries on from the stream where it stopped
+        player.currentMediaItem?.mediaId?.let { id ->
+            if (com.mochyy.mochymusic.locallink.LocalLinks.giveUpOn(id)) {
+                Timber.tag(TAG).w(error, "Linked file for $id failed, falling back to the stream")
+                resolvedStreamSources.remove(id)
+                val index = player.currentMediaItemIndex
+                val position = player.currentPosition
+                val wasPlaying = player.playWhenReady
+                showBanner(getString(R.string.local_link_fell_back))
+                player.stop()
+                player.seekTo(index, position)
+                player.prepare()
+                player.playWhenReady = wasPlaying
+                return
+            }
+        }
         // a file on the phone that's gone, lost its access or isn't a kind the player reads: clearing the cache and retrying never changed that, so it says why and moves on
         LocalFileProblem.of(this, player.currentMediaItem, error)?.let { problem ->
             Timber.tag(TAG).w(error, "Couldn't play ${player.currentMediaItem?.mediaId} from the phone: $problem")
@@ -5956,6 +5974,15 @@ class MusicService :
             // announced as "Playing from this device"
             return com.mochyy.mochymusic.playback.custom.CustomStreamResult(streamUrl = file, source = "this device")
         }
+        // a youtube music song linked to the user's own file plays that file but keeps its youtube id, so lyrics, canvas and radio stay the stream's;
+        // ahead of downloads since a download is a lossy copy of what the file has. a file that won't open returns null and the song streams as before
+        com.mochyy.mochymusic.locallink.LocalLinks.notePlayingElsewhere(mediaId)
+        com.mochyy.mochymusic.locallink.LocalLinks.playableFile(this, mediaId, mediaItem.metadata)?.let { linked ->
+            forgetModuleFacts(mediaId)
+            notePlayingFrom(mediaId, PlayingFrom(PlayingFrom.Device, "Your music folder", quality = linked.label))
+            com.mochyy.mochymusic.locallink.LocalLinks.notePlaying(mediaId, linked.label)
+            return com.mochyy.mochymusic.playback.custom.CustomStreamResult(streamUrl = linked.uri, source = "your music folder")
+        }
         if (isFullyDownloaded(mediaId)) {
             forgetModuleFacts(mediaId)
             notePlayingFrom(mediaId, PlayingFrom(PlayingFrom.Downloads, "Your downloads"))
@@ -6247,6 +6274,7 @@ class MusicService :
     private fun playsOffline(item: androidx.media3.common.MediaItem): Boolean {
         val scheme = item.localConfiguration?.uri?.scheme
         return scheme == "content" || scheme == "file" || item.mediaId.startsWith("LOCAL_") ||
+            com.mochyy.mochymusic.locallink.LocalLinks.isLinked(item.mediaId) ||
             isFullyDownloaded(item.mediaId) || isFullyCached(item.mediaId)
     }
 

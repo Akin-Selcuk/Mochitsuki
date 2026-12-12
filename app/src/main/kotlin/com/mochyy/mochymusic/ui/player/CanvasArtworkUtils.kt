@@ -103,6 +103,28 @@ internal suspend fun findCanvas(
     storefront: String = "us",
     durationSec: Int? = null,
 ): CanvasArtwork? {
+    // apple lists japanese songs in english outside japan (セレナーデ / なとり is Serenade / natori in the us store), so a japanese title or artist
+    // never matched there; the japanese store is asked first, and the usual one still answers when japan has nothing
+    if (storefront != JapanStorefront && (hasJapanese(title) || hasJapanese(artist))) {
+        findCanvasIn(context, title, artist, album, JapanStorefront, durationSec)?.let { return it }
+    }
+    return findCanvasIn(context, title, artist, album, storefront, durationSec)
+}
+
+private const val JapanStorefront = "jp"
+
+// kana or kanji anywhere in the text
+private fun hasJapanese(text: String): Boolean =
+    text.any { it in '぀'..'ヿ' || it in '一'..'鿿' || it in '㐀'..'䶿' }
+
+private suspend fun findCanvasIn(
+    context: Context,
+    title: String,
+    artist: String,
+    album: String?,
+    storefront: String,
+    durationSec: Int?,
+): CanvasArtwork? {
     if (CanvasBackend.providers.isEmpty()) return null
     val orderKeys = canvasSources(context).takeIf { it.isNotEmpty() } ?: return null
     val spotify = SlotItems.CanvasSpotify in orderKeys

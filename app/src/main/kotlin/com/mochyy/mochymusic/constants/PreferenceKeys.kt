@@ -1020,6 +1020,8 @@ val LyricsRomanizeAsMainKey = booleanPreferencesKey("lyricsRomanizeAsMain")
 val LyricsWordLookupKey = booleanPreferencesKey("lyricsWordLookup")
 // the song pauses while the word lookup popup is open and plays on when it closes
 val LyricsLookupPauseKey = booleanPreferencesKey("lyricsLookupPause")
+// the AnkiDroid deck "Add to Anki" puts lyric words in, -1 until one is picked (asked the first time)
+val AnkiDeckIdKey = longPreferencesKey("ankiDeckId")
 val LyricsRomanizeCyrillicByLineKey = booleanPreferencesKey("lyricsRomanizeCyrillicByLine")
 val TranslateLyricsKey = booleanPreferencesKey("translateLyrics")
 val OpenRouterApiKey = stringPreferencesKey("openRouterApiKey")

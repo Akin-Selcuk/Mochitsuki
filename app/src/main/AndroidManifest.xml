@@ -48,6 +48,8 @@
 
 <!--    install permission-->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- lets the lyrics word lookup add flashcards to AnkiDroid; android asks the first time "Add to Anki" is pressed -->
+    <uses-permission android:name="com.ichi2.anki.permission.READ_WRITE_DATABASE" />
 
     <!-- Android TV -->
     <uses-feature android:name="android.software.leanback" android:required="false" />
@@ -71,7 +73,10 @@
         <!-- the migration sheet looks for the new mochy, its own app from 10.0.0 on (MoveToNewMochyViewModel) -->
         <package android:name="com.mochy.mochymusic" />
         <package android:name="com.mochy.mochymusic.debug" />
+        <!-- AnkiDroid, so the lyrics word lookup can tell whether it's installed and add flashcards to it -->
+        <package android:name="com.ichi2.anki" />
     </queries>
+    <!-- tools:replace keeps backups off: the AnkiDroid api library's own manifest asks for them on -->
     <application
         android:name=".App"
         android:allowBackup="false"
@@ -87,6 +92,7 @@
         android:roundIcon="@mipmap/ic_launcher_round"
         android:supportsRtl="false"
         android:theme="@style/Theme.mochy"
+        tools:replace="android:allowBackup"
         tools:targetApi="tiramisu">
         <uses-library
             android:name="org.apache.http.legacy"

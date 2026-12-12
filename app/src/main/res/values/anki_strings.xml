@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- lyrics word lookup: sending words to AnkiDroid -->
+    <string name="anki_add">+ Anki</string>
+    <string name="anki_in_anki">✓ In Anki</string>
+    <string name="anki_adding_short">Adding…</string>
+    <string name="anki_adding">Adding %1$s to Anki… cutting the line\'s audio can take a few seconds.</string>
+    <string name="anki_added">Added %1$s to %2$s.</string>
+    <string name="anki_open">Open in AnkiDroid</string>
+    <string name="anki_duplicate">%1$s is already in your Mochy Lyrics Mining cards. Add it again?</string>
+    <string name="anki_add_anyway">Add anyway</string>
+    <string name="anki_pick_deck">Which AnkiDroid deck should lyric words go into? You can change it later in Settings › Now playing › Dictionaries.</string>
+    <string name="anki_not_installed">To save words as flashcards, install AnkiDroid, the free Anki app for Android, then open it once so it can set itself up. If it\'s already installed, check that \"AnkiDroid API\" is on in AnkiDroid\'s Settings › Advanced.</string>
+    <string name="anki_get_play">Get it on Google Play</string>
+    <string name="anki_get_fdroid">Get it on F-Droid</string>
+    <string name="anki_permission_denied">Mochy needs permission to add cards to AnkiDroid. You can allow it in Android\'s settings for Mochy, under Permissions, or press + Anki again.</string>
+    <string name="anki_failed">AnkiDroid didn\'t accept the card. Open AnkiDroid once to make sure it\'s set up, then try again.</string>
+
+    <!-- settings › now playing › dictionaries -->
+    <string name="anki_settings_title">AnkiDroid</string>
+    <string name="anki_settings_permission">AnkiDroid is installed. Allow Mochy to add cards to it so you can save lyric words as flashcards.</string>
+    <string name="anki_allow">Allow</string>
+    <string name="anki_settings_deck">Lyric words go into the deck %1$s.</string>
+    <string name="anki_settings_no_deck">No deck picked yet. Mochy asks the first time you add a word.</string>
+    <string name="anki_change_deck">Change deck</string>
+    <string name="anki_settings_about">Cards use the note type \"Mochy Lyrics Mining\", made the first time you add a word. The line\'s audio is included when the song is on your phone: imported, linked, downloaded or fully cached.</string>
+</resources>

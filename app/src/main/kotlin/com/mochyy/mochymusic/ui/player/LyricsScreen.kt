@@ -587,6 +587,25 @@ fun LyricsScreen(
         lyricsEntity?.lyrics?.let { com.mochyy.mochymusic.lyrics.LyricsUtils.lyricsScript(it) } ==
             com.mochyy.mochymusic.lyrics.LyricsUtils.Script.HAN
     }
+    // the song and the line's place in it, for the popup's "+ Anki": the line ends where its last sung word does, or where the next line starts
+    val miningLine = { index: Int ->
+        val meta = mediaMetadata
+        val entry = lines.getOrNull(index)
+        if (meta == null || entry == null) {
+            null
+        } else {
+            val wordsEnd = entry.words?.lastOrNull()?.endTime?.let { (it * 1000).toLong() }?.takeIf { it > entry.time }
+            val nextStart = lines.drop(index + 1).firstOrNull { it.time > entry.time }?.time
+            com.mochyy.mochymusic.anki.MiningLine(
+                song = meta,
+                startMs = entry.time,
+                endMs = wordsEnd ?: nextStart ?: (entry.time + 6_000L),
+                timed = !unsynced,
+                translation = entry.translatedTextFlow.value?.takeIf { it.isNotBlank() },
+                service = playerConnection.service,
+            )
+        }
+    }
     // the line and word the open popup is showing, lit on the line itself until the popup goes
     var lookupWord by remember { mutableStateOf<Pair<Int, IntRange>?>(null) }
     val lookUpWord by rememberUpdatedState { index: Int, state: LyricsLineState, alignment: LyricsAlignment, text: String, offset: Int ->
@@ -605,6 +624,7 @@ fun LyricsScreen(
                 onShare = { startShare(index, state, alignment) },
                 onWord = { range -> lookupWord = range?.let { index to it } },
                 onClosed = { if (resume) player.play() },
+                mining = miningLine(index),
             )
             true
         }

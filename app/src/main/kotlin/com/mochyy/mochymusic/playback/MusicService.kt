@@ -6278,6 +6278,9 @@ class MusicService :
             isFullyDownloaded(item.mediaId) || isFullyCached(item.mediaId)
     }
 
+    /** the song is whole on the phone, downloaded or in the player's cache, so reading it never goes online; the lyrics word lookup cuts its Anki clip only then */
+    fun holdsWholeSong(mediaId: String): Boolean = isFullyDownloaded(mediaId) || isFullyCached(mediaId)
+
     /** every byte of the song is in the player's own cache, from having played it */
     private fun isFullyCached(mediaId: String): Boolean = runCatching {
         val length = androidx.media3.datasource.cache.ContentMetadata.getContentLength(

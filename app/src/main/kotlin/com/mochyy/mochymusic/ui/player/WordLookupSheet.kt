@@ -54,6 +54,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.mochyy.mochymusic.R
+import com.mochyy.mochymusic.anki.MiningLine
 import com.mochyy.mochymusic.dictionary.DictionaryLookup
 import com.mochyy.mochymusic.dictionary.GlossaryFormat
 import com.mochyy.mochymusic.dictionary.LookupEntry
@@ -66,7 +67,8 @@ import com.mochyy.mochymusic.ui.screens.search.SearchColors
 
 /**
  * opens the word lookup for the letter at [offset] of [line], tinted with [accent] (the song's colour); [onShare] closes it and shares the line instead,
- * [onWord] is told the stretch of the line being shown, then null once the popup has gone, so the lyric line can light the same word
+ * [onWord] is told the stretch of the line being shown, then null once the popup has gone, so the lyric line can light the same word;
+ * [mining] is the playing song and the line's times, which put a "+ Anki" button on each result
  */
 fun PopupSheetState.showWordLookup(
     line: String,
@@ -75,6 +77,7 @@ fun PopupSheetState.showWordLookup(
     onShare: () -> Unit,
     onWord: (IntRange?) -> Unit = {},
     onClosed: () -> Unit = {},
+    mining: MiningLine? = null,
 ) {
     show(
         onClosed = {
@@ -87,6 +90,7 @@ fun PopupSheetState.showWordLookup(
             offset = offset,
             accent = vividAccent(accent),
             onWord = onWord,
+            mining = mining,
             onShare = {
                 dismiss()
                 onShare()
@@ -99,7 +103,7 @@ fun PopupSheetState.showWordLookup(
  * the song's colour pushed to a clear, bright tint: dark or greyish covers give a dull colour that looked plain grey on the sheet,
  * so the hue is kept but saturation and lightness are raised; a cover with no real hue at all (black, white, grey) gets a soft pink
  */
-private fun vividAccent(accent: Color): Color {
+internal fun vividAccent(accent: Color): Color {
     val hsl = FloatArray(3)
     ColorUtils.colorToHSL(accent.toArgb(), hsl)
     if (hsl[1] < 0.12f) {
@@ -128,7 +132,7 @@ private sealed interface LookupState {
 }
 
 @Composable
-private fun WordLookupSheet(line: String, offset: Int, accent: Color, onWord: (IntRange?) -> Unit, onShare: () -> Unit) {
+private fun WordLookupSheet(line: String, offset: Int, accent: Color, onWord: (IntRange?) -> Unit, mining: MiningLine?, onShare: () -> Unit) {
     val context = LocalContext.current
     // tapping another word in the line below moves this, the popup stays open and looks that word up
     var lookedAt by remember(line, offset) { mutableIntStateOf(offset) }
@@ -150,6 +154,7 @@ private fun WordLookupSheet(line: String, offset: Int, accent: Color, onWord: (I
             start until (start + length).coerceAtMost(line.length)
         }
         LaunchedEffect(highlight) { if (highlight != null) onWord(highlight) }
+        val anki = rememberAnkiMining(mining, line, ready?.result?.word, ready?.result?.entries.orEmpty())
         LineWithWord(line, highlight, accent, onTapLetter = { lookedAt = it })
         Spacer(Modifier.height(4.dp))
         Text(stringResource(R.string.word_lookup_tap_hint), color = SearchColors.Secondary.copy(alpha = 0.7f), fontSize = 11.sp)
@@ -167,10 +172,11 @@ private fun WordLookupSheet(line: String, offset: Int, accent: Color, onWord: (I
                 is LookupState.Ready -> when {
                     s.result.noDictionaries -> Note(stringResource(R.string.word_lookup_no_dictionaries))
                     s.result.entries.isEmpty() -> Note(stringResource(R.string.word_lookup_no_match, s.result.word.baseForm))
-                    else -> Entries(s.result, accent)
+                    else -> Entries(s.result, accent, anki)
                 }
             }
         }
+        if (anki != null) AnkiPanelBox(anki, accent)
 
         Spacer(Modifier.height(18.dp))
         SheetPillButton(text = stringResource(R.string.word_lookup_share_line), onClick = onShare)
@@ -214,12 +220,12 @@ private fun LineWithWord(line: String, highlight: IntRange?, accent: Color, onTa
 
 // the best few results open, the rest behind one tap so a common word isn't buried under names and rare readings
 @Composable
-private fun Entries(result: LookupResult, accent: Color) {
+private fun Entries(result: LookupResult, accent: Color, anki: AnkiMining?) {
     var showAll by remember(result) { mutableStateOf(false) }
     val shown = if (showAll) result.entries else result.entries.take(FirstResults)
     shown.forEachIndexed { index, entry ->
         if (index > 0) Spacer(Modifier.height(14.dp))
-        EntryBlock(entry, accent, startOpen = index == 0)
+        EntryBlock(entry, accent, startOpen = index == 0, anki = anki)
     }
     val hidden = result.entries.size - shown.size
     if (hidden > 0) {
@@ -251,7 +257,7 @@ private fun Note(text: String) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun EntryBlock(entry: LookupEntry, accent: Color, startOpen: Boolean) {
+private fun EntryBlock(entry: LookupEntry, accent: Color, startOpen: Boolean, anki: AnkiMining?) {
     val accentText = readableAccent(accent)
     // the first dictionary's meanings show, other dictionaries fold behind a tap; a result further down starts with its meanings folded to a few
     var open by remember(entry) { mutableStateOf(false) }
@@ -267,6 +273,10 @@ private fun EntryBlock(entry: LookupEntry, accent: Color, startOpen: Boolean) {
             if (entry.reading != entry.expression) {
                 Spacer(Modifier.width(10.dp))
                 Text(entry.reading, color = accentText, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(bottom = 4.dp))
+            }
+            if (anki != null) {
+                Spacer(Modifier.weight(1f).width(10.dp))
+                Box(Modifier.padding(bottom = 4.dp)) { AnkiButton(anki, entry, accent) }
             }
         }
 
@@ -479,7 +489,7 @@ private fun PitchAccent(reading: String, downstep: Int, color: Color) {
 }
 
 // flat words rise after the first mora and stay up, [1] starts high then falls, [n] rises after the first and falls after the nth
-private fun isHigh(index: Int, downstep: Int): Boolean = when (downstep) {
+internal fun isHigh(index: Int, downstep: Int): Boolean = when (downstep) {
     0 -> index > 0
     1 -> index == 0
     else -> index in 1 until downstep
@@ -488,7 +498,7 @@ private fun isHigh(index: Int, downstep: Int): Boolean = when (downstep) {
 private const val SmallKana = "ゃゅょぁぃぅぇぉゎャュョァィゥェォヮ"
 
 // a small ゃ belongs to the kana before it (きゃ is one mora), っ, ん and ー each count as their own
-private fun moraeOf(reading: String): List<String> {
+internal fun moraeOf(reading: String): List<String> {
     val morae = ArrayList<String>()
     for (ch in DictionaryLookup.toHiragana(reading)) {
         if (ch in SmallKana && morae.isNotEmpty()) {

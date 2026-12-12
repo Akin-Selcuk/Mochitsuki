@@ -1,4 +1,5 @@
-// settings > now playing > dictionaries: import Yomitan dictionaries for the lyrics word lookup, switch them on or off, put them in order and delete them
+// settings > now playing > dictionaries: import Yomitan dictionaries for the lyrics word lookup, switch them on or off, put them in order and delete them,
+// and below them the AnkiDroid deck the lookup's "+ Anki" sends words to
 
 package com.mochyy.mochymusic.ui.screens.settings
 
@@ -18,6 +19,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -45,6 +47,7 @@ import com.mochyy.mochymusic.dictionary.YomitanImport
 import com.mochyy.mochymusic.ui.component.AppSwitch
 import com.mochyy.mochymusic.ui.component.SheetPillButton
 import com.mochyy.mochymusic.ui.component.SubSettingsScaffold
+import com.mochyy.mochymusic.ui.player.AnkiSettingsSection
 import com.mochyy.mochymusic.ui.player.menu.MenuRowSurface
 import com.mochyy.mochymusic.ui.screens.search.SearchColors
 import kotlinx.coroutines.Dispatchers
@@ -130,6 +133,9 @@ fun DictionarySettingsScreen(navController: NavController) {
                 onDelete = { scope.launch { withContext(Dispatchers.IO) { dao.deleteDictionary(dictionary.id) } } },
             )
         }
+        Spacer(Modifier.height(28.dp))
+        // where "+ Anki" in the word lookup sends words
+        AnkiSettingsSection(accent = MaterialTheme.colorScheme.primary)
         Spacer(Modifier.height(140.dp))
     }
 }

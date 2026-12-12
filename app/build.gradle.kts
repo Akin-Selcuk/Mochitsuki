@@ -475,6 +475,8 @@ dependencies {
     implementation(libs.room.runtime)
     implementation(libs.kuromoji.ipadic)
     implementation(libs.tinypinyin)
+    // AnkiDroid's add-content api (LGPL-3.0, by the AnkiDroid team): lyric words are sent to AnkiDroid as flashcards
+    implementation("com.github.ankidroid:Anki-Android:api-v1.1.0")
     ksp(libs.room.compiler)
     implementation(libs.room.ktx)
 

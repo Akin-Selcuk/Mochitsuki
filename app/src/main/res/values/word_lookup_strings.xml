@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- lyrics word lookup popup -->
+    <string name="word_lookup_loading">Looking up…</string>
+    <string name="word_lookup_no_word">There\'s no word to look up there.</string>
+    <string name="word_lookup_no_dictionaries">No dictionaries yet. Import a Yomitan dictionary in Settings › Now playing › Dictionaries to look words up.</string>
+    <string name="word_lookup_no_match">%1$s isn\'t in your dictionaries.</string>
+    <string name="word_lookup_share_line">Share this line</string>
+    <string name="word_lookup_common">★ common</string>
+    <string name="word_lookup_tap_hint">Tap another word in the line to look it up</string>
+    <string name="word_lookup_more_meanings">Show all meanings</string>
+    <plurals name="word_lookup_more_results">
+        <item quantity="one">Show %1$d more result</item>
+        <item quantity="other">Show %1$d more results</item>
+    </plurals>
+    <plurals name="word_lookup_more_dictionaries">
+        <item quantity="one">Show %1$d more dictionary (%2$s)</item>
+        <item quantity="other">Show %1$d more dictionaries (%2$s)</item>
+    </plurals>
+
+    <!-- settings -->
+    <string name="settings_word_lookup">Hold a word to look it up</string>
+    <string name="settings_word_lookup_description">On Japanese lyrics, holding a word opens its dictionary entry instead of sharing the line</string>
+    <string name="settings_word_lookup_pause">Pause while looking up</string>
+    <string name="dictionaries">Dictionaries</string>
+    <string name="dictionaries_about">Import dictionaries in Yomitan\'s .zip format: term dictionaries for meanings (like JMdict), plus pitch accent and frequency dictionaries if you want them. Everything is stored on your phone and works offline. When a word is in several dictionaries, the one higher in this list comes first.</string>
+    <string name="dictionaries_import">Import a dictionary (.zip)</string>
+    <string name="dictionaries_importing">Importing… %1$d entries</string>
+    <string name="dictionaries_imported">Imported %1$s</string>
+    <string name="dictionaries_none">No dictionaries imported yet.</string>
+    <string name="dictionaries_terms">%1$d words</string>
+    <string name="dictionaries_frequencies">%1$d frequencies</string>
+    <string name="dictionaries_pitches">%1$d pitch accents</string>
+    <string name="dictionaries_move_up">Move up</string>
+    <string name="dictionaries_move_down">Move down</string>
+    <string name="dictionaries_delete_confirm">Delete this dictionary?</string>
+    <string name="dictionaries_problem_not_dictionary">That zip isn\'t a Yomitan dictionary: it has no index.json.</string>
+    <string name="dictionaries_problem_empty">That dictionary has no words, frequencies or pitch accents Mochy can use (kanji dictionaries aren\'t supported).</string>
+    <string name="dictionaries_problem_duplicate">That dictionary is already imported.</string>
+    <string name="dictionaries_problem_unreadable">Couldn\'t read that file. Make sure it\'s a Yomitan dictionary .zip.</string>
+</resources>

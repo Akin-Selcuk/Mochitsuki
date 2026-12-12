@@ -508,6 +508,10 @@ fun NavGraphBuilder.navigationBuilder(
         com.mochyy.mochymusic.ui.screens.settings.NowPlayingSettingsScreen(navController = navController)
     }
 
+    composable(com.mochyy.mochymusic.ui.screens.settings.DictionarySettingsRoute) {
+        com.mochyy.mochymusic.ui.screens.settings.DictionarySettingsScreen(navController = navController)
+    }
+
     composable(
         route = com.mochyy.mochymusic.ui.screens.devices.SteeredSettingsRoute,
         arguments = listOf(navArgument("section") { type = NavType.StringType }),

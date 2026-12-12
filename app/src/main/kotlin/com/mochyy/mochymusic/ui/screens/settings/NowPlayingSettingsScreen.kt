@@ -79,7 +79,7 @@ fun NowPlayingSettingsScreen(navController: NavController) {
         searchBar = { SubSettingsSearchBar(query = query, onQueryChange = { query = it }) },
     ) {
         SettingsSection(stringResource(R.string.settings_on_the_player), badgeItems().matching(query))
-        SettingsSection(stringResource(R.string.settings_section_lyrics), lyricsItems().matching(query))
+        SettingsSection(stringResource(R.string.settings_section_lyrics), lyricsItems(navController).matching(query))
         SettingsSection(stringResource(R.string.settings_section_videos), videoItems().matching(query))
         SettingsSection(stringResource(R.string.settings_section_canvas), canvasItems(navController).matching(query))
         SettingsSection(stringResource(R.string.settings_related), relatedItems(navController).matching(query))
@@ -111,7 +111,9 @@ private fun badgeItems(): List<SettingsItem> {
 }
 
 @Composable
-private fun lyricsItems(): List<SettingsItem> {
+private fun lyricsItems(navController: NavController): List<SettingsItem> {
+    val (wordLookup, onWordLookupChange) = rememberPreference(com.mochyy.mochymusic.constants.LyricsWordLookupKey, defaultValue = true)
+    val (lookupPause, onLookupPauseChange) = rememberPreference(com.mochyy.mochymusic.constants.LyricsLookupPauseKey, defaultValue = true)
     val (youtubeTranslations, onYoutubeTranslationsChange) = rememberPreference(YouTubeCaptionTranslationKey, defaultValue = true)
     val (syncLyricsToVideo, onSyncLyricsToVideoChange) = rememberPreference(SyncLyricsToVideoKey, defaultValue = true)
     val (romanizeAsMain, onRomanizeAsMainChange) = rememberPreference(LyricsRomanizeAsMainKey, defaultValue = false)
@@ -144,6 +146,29 @@ private fun lyricsItems(): List<SettingsItem> {
             icon = painterResource(R.drawable.lyrics),
             checked = romanizeAsMain,
             onCheckedChange = onRomanizeAsMainChange,
+        ),
+        switchItem(
+            key = "Hold a word to look it up",
+            title = stringResource(R.string.settings_word_lookup),
+            icon = painterResource(R.drawable.translate),
+            checked = wordLookup,
+            onCheckedChange = onWordLookupChange,
+            description = stringResource(R.string.settings_word_lookup_description),
+        ),
+        switchItem(
+            key = "Pause while looking up",
+            title = stringResource(R.string.settings_word_lookup_pause),
+            icon = painterResource(R.drawable.pause),
+            checked = lookupPause,
+            onCheckedChange = onLookupPauseChange,
+            subOptionOf = wordLookup,
+        ),
+        linkItem(
+            key = "Dictionaries",
+            title = stringResource(R.string.dictionaries),
+            icon = painterResource(R.drawable.manage_search),
+            onClick = { navController.navigate(DictionarySettingsRoute) },
+            isSubOption = true,
         ),
         // only the shaded lyric styles have a bloom to make softer
         switchItem(

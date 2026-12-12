@@ -579,6 +579,37 @@ fun LyricsScreen(
         )
     }
 
+    // holding a word on a japanese line opens its dictionary entry; any other line, or the setting off, keeps the hold for sharing
+    val (wordLookup) = rememberPreference(com.mochyy.mochymusic.constants.LyricsWordLookupKey, defaultValue = true)
+    val (pauseForLookup) = rememberPreference(com.mochyy.mochymusic.constants.LyricsLookupPauseKey, defaultValue = true)
+    val lookupSheets = com.mochyy.mochymusic.ui.component.LocalMenuState.current
+    val songIsChinese = remember(lyricsEntity?.lyrics) {
+        lyricsEntity?.lyrics?.let { com.mochyy.mochymusic.lyrics.LyricsUtils.lyricsScript(it) } ==
+            com.mochyy.mochymusic.lyrics.LyricsUtils.Script.HAN
+    }
+    // the line and word the open popup is showing, lit on the line itself until the popup goes
+    var lookupWord by remember { mutableStateOf<Pair<Int, IntRange>?>(null) }
+    val lookUpWord by rememberUpdatedState { index: Int, state: LyricsLineState, alignment: LyricsAlignment, text: String, offset: Int ->
+        if (!wordLookup || !looksJapanese(text, songIsChinese)) {
+            false
+        } else {
+            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            // the song holds still while the word is read and carries on when the popup goes, only if it was playing to begin with
+            val player = playerConnection.player
+            val resume = pauseForLookup && player.isPlaying
+            if (resume) player.pause()
+            lookupSheets.showWordLookup(
+                line = text,
+                offset = offset,
+                accent = accent,
+                onShare = { startShare(index, state, alignment) },
+                onWord = { range -> lookupWord = range?.let { index to it } },
+                onClosed = { if (resume) player.play() },
+            )
+            true
+        }
+    }
+
     Column(modifier = modifier.fillMaxSize()) {
 
         if (showHeader) Row(
@@ -828,6 +859,8 @@ fun LyricsScreen(
                                         }
                                     },
                                     onLongClick = { startShare(index, look.state, lineAlignment) },
+                                    onLongClickAt = { text, offset -> lookUpWord(index, look.state, lineAlignment, text, offset) },
+                                    wordHighlight = lookupWord?.takeIf { it.first == index }?.second,
                                 )
                             }
                         }

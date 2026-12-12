@@ -1115,6 +1115,22 @@ object LyricsUtils {
         romanizedTokens.joinToString(" ")
     }
 
+    // every word of a japanese line with what the word lookup needs, the whole line goes through kuromoji at once so a kanji gets the reading its neighbours give it; the same tokenizer as the readings, never a second one
+    suspend fun tokenizeLine(text: String): List<LyricToken> = withContext(Dispatchers.Default) {
+        kuromojiTokenizer.tokenize(text).map { token ->
+            LyricToken(
+                start = token.position,
+                end = token.position + token.surface.length,
+                surface = token.surface,
+                // 食べた's dictionary form is 食べる, a word kuromoji doesn't know keeps its own spelling
+                baseForm = token.baseForm?.takeIf { it.isNotEmpty() && it != "*" } ?: token.surface,
+                reading = readingOf(token.surface, token.reading),
+                partOfSpeech = token.partOfSpeechLevel1.orEmpty(),
+                partOfSpeechDetail = token.partOfSpeechLevel2.orEmpty(),
+            )
+        }
+    }
+
     // a word the dictionary has no reading for (a name, a rare compound) used to keep its kanji in the romaji, so each kanji is looked up alone instead
     private fun readingOf(surface: String, reading: String?): String {
         reading?.takeIf { it.isNotEmpty() && it != "*" }?.let { return it }

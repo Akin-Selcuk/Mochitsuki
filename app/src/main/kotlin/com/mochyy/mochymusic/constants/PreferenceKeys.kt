@@ -1016,6 +1016,10 @@ val LyricsRomanizeMacedonianKey = booleanPreferencesKey("lyricsRomanizeMacedonia
 val LyricsRomanizeHindiKey = booleanPreferencesKey("lyricsRomanizeHindi")
 val LyricsRomanizePunjabiKey = booleanPreferencesKey("lyricsRomanizePunjabi")
 val LyricsRomanizeAsMainKey = booleanPreferencesKey("lyricsRomanizeAsMain")
+// holding a word on a japanese lyric line looks it up in the imported dictionaries instead of opening share
+val LyricsWordLookupKey = booleanPreferencesKey("lyricsWordLookup")
+// the song pauses while the word lookup popup is open and plays on when it closes
+val LyricsLookupPauseKey = booleanPreferencesKey("lyricsLookupPause")
 val LyricsRomanizeCyrillicByLineKey = booleanPreferencesKey("lyricsRomanizeCyrillicByLine")
 val TranslateLyricsKey = booleanPreferencesKey("translateLyrics")
 val OpenRouterApiKey = stringPreferencesKey("openRouterApiKey")

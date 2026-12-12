@@ -10,6 +10,10 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -215,6 +219,12 @@ fun LyricsGlowLine(
     /** Holding the line: the lyrics page opens sharing with it. */
     onLongClick: (() -> Unit)? = null,
 
+    // holding the line with the letter under the finger, given the line's own text and the letter's index in it; true when it was handled (a word looked up), false falls back to [onLongClick]
+    onLongClickAt: ((text: String, offset: Int) -> Boolean)? = null,
+
+    // the word a lookup popup is showing, lit behind the line's own letters while the popup is open
+    wordHighlight: IntRange? = null,
+
     /** told where the words start across the row (px from its left edge), for the line the card grows into */
     onTextStart: ((Float) -> Unit)? = null,
 
@@ -302,6 +312,8 @@ fun LyricsGlowLine(
 
     // the row's own frame, so a centred or right-aligned line can say where its words start inside it
     val rowCoords = remember { arrayOfNulls<androidx.compose.ui.layout.LayoutCoordinates>(1) }
+    // where the words were laid out and where the finger went down, for the letter a long press lands on
+    val leadHit = remember { LeadTextHit() }
     val tapPadPx = with(androidx.compose.ui.platform.LocalDensity.current) { LyricsTapPadH.toPx() }
 
     // a derived flag reading waveAmplitudeState.value, so the fade doesn't recompose the line on every frame
@@ -385,7 +397,40 @@ fun LyricsGlowLine(
         modifier = Modifier
             .matchParentSize()
             .clip(LyricsTapShape)
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick),
+            .then(
+                if (onLongClickAt != null) {
+                    Modifier
+                        .onPlaced { leadHit.tapCoords = it }
+                        .then(
+                            if (wordHighlight != null) {
+                                Modifier.drawBehind { leadHit.drawWord(this, wordHighlight, accentColor.copy(alpha = 0.45f)) }
+                            } else {
+                                Modifier
+                            }
+                        )
+                        // only watches where the finger lands, the click below still gets the tap and the hold
+                        .pointerInput(Unit) {
+                            awaitEachGesture {
+                                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                                leadHit.downAt = down.position
+                            }
+                        }
+                } else {
+                    Modifier
+                }
+            )
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = if (onLongClickAt != null) {
+                    {
+                        val offset = leadHit.offsetUnderFinger(leadText.length)
+                        val handled = offset != null && onLongClickAt(leadText, offset)
+                        if (!handled) onLongClick?.invoke()
+                    }
+                } else {
+                    onLongClick
+                },
+            ),
     )
     Column(
         horizontalAlignment = columnAlign,
@@ -418,6 +463,7 @@ fun LyricsGlowLine(
                 ruby = ruby,
                 rubyPlacement = rubyPlacement,
                 rubyColor = readingColor,
+                hit = leadHit,
             )
         } else if (leadText.isNotEmpty()) {
             // inactive lines carry their readings too so the ruby doesn't pop in and out, it needs its own layout capture
@@ -431,7 +477,10 @@ fun LyricsGlowLine(
                 color = textColor,
                 // no maxlines cap, a capped line turned into dots and lost the rest of its words
                 overflow = TextOverflow.Clip,
-                onTextLayout = { plainLayout[0] = it },
+                onTextLayout = {
+                    plainLayout[0] = it
+                    leadHit.layout = it
+                },
                 // no karaoke head on an inactive line, so the readings stay as dim as the words above them
                 modifier = rememberRubyOverlay(
                     layoutHolder = plainLayout,
@@ -441,7 +490,7 @@ fun LyricsGlowLine(
                     dimColor = readingColor,
                     litColor = readingColor,
                     headProvider = { 0f },
-                ),
+                ).onPlaced { leadHit.textCoords = it },
             )
         }
 
@@ -927,6 +976,58 @@ internal class SweepProbe {
     var textWidth = 0f
 }
 
+// where a line's words were laid out and where the finger last went down on it, kept outside compose state since only a long press reads them
+internal class LeadTextHit {
+    var layout: TextLayoutResult? = null
+    var textCoords: androidx.compose.ui.layout.LayoutCoordinates? = null
+    var tapCoords: androidx.compose.ui.layout.LayoutCoordinates? = null
+    var downAt: Offset? = null
+
+    // a rounded block behind [range] on each visual line it spans, drawn from the tap target that sits behind the text
+    fun drawWord(scope: androidx.compose.ui.graphics.drawscope.DrawScope, range: IntRange, color: Color) {
+        val layout = layout ?: return
+        val text = textCoords?.takeIf { it.isAttached } ?: return
+        val tap = tapCoords?.takeIf { it.isAttached } ?: return
+        val length = layout.layoutInput.text.length
+        val start = range.first.coerceIn(0, length)
+        val end = (range.last + 1).coerceIn(start, length)
+        if (start >= end) return
+        val origin = tap.localPositionOf(text, Offset.Zero)
+        val pad = with(scope) { 4.dp.toPx() }
+        val radius = androidx.compose.ui.geometry.CornerRadius(with(scope) { 8.dp.toPx() })
+        // letters on the same visual line merge into one block, a word wrapped onto two lines gets two
+        val blocks = LinkedHashMap<Int, Rect>()
+        for (i in start until end) {
+            val box = layout.getBoundingBox(i)
+            val line = layout.getLineForOffset(i)
+            blocks[line] = blocks[line]?.let { Rect(minOf(it.left, box.left), minOf(it.top, box.top), maxOf(it.right, box.right), maxOf(it.bottom, box.bottom)) } ?: box
+        }
+        for (box in blocks.values) {
+            scope.drawRoundRect(
+                color = color,
+                topLeft = Offset(origin.x + box.left - pad, origin.y + box.top),
+                size = Size(box.width + pad * 2, box.height),
+                cornerRadius = radius,
+            )
+        }
+    }
+
+    // the letter under the finger, null when it's not over the words (the padding around them, or a layout not there yet)
+    fun offsetUnderFinger(textLength: Int): Int? {
+        val layout = layout ?: return null
+        val text = textCoords?.takeIf { it.isAttached } ?: return null
+        val tap = tapCoords?.takeIf { it.isAttached } ?: return null
+        val down = downAt ?: return null
+        if (textLength == 0) return null
+        // between the two frames, so the row's scale and the bleed padding around the karaoke copy are already taken off
+        val local = text.localPositionOf(tap, down)
+        val caret = layout.getOffsetForPosition(local).coerceIn(0, textLength)
+        // the nearest caret can sit after the letter pressed (its right half), the letter itself is the one whose box holds the finger
+        val letter = if (caret > 0 && layout.getBoundingBox(caret - 1).contains(local)) caret - 1 else caret
+        return letter.coerceIn(0, textLength - 1)
+    }
+}
+
 @Composable
 internal fun KaraokeSweepText(
     text: String,
@@ -955,6 +1056,8 @@ internal fun KaraokeSweepText(
     probe: SweepProbe? = null,
     // both copies share it, or the lit words wouldn't sit over the dim ones; the bottom card keeps bold to match its plain line
     fontWeight: FontWeight = FontWeight.Bold,
+    // told where the dim copy's letters sit, for the lyrics page's long press on a word
+    hit: LeadTextHit? = null,
 ) {
     val wordMotion = motionStyle.risesWords
     val head = rememberKaraokeHead(text, words, positionProvider, wordMotion)
@@ -1021,7 +1124,9 @@ internal fun KaraokeSweepText(
                 onTextLayout = {
                     layoutHolder[0] = it
                     probe?.textWidth = it.size.width.toFloat()
+                    hit?.layout = it
                 },
+                modifier = if (hit != null) Modifier.onPlaced { hit.textCoords = it } else Modifier,
             )
 
             if (reached) {

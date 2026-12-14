@@ -82,6 +82,7 @@ import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.MoreExecutors
+import com.mochyy.mochymusic.importer.LocalSongRemoval
 import com.mochyy.mochymusic.utils.followAppProxy
 import com.mochyy.mochymusic.utils.hasOriginIsland
 import com.mochyy.mochymusic.backend.CatalogBackend
@@ -935,6 +936,12 @@ class MusicService :
     )
     @Volatile
     private var needsFinePositionWake = true
+
+    /** true while in a listen 2gather room: the position is read finely and silence is never skipped, since either would pull this phone off the room's time */
+    val roomMode = MutableStateFlow(false)
+
+    /** a tiny speed change (0.985 to 1.015) that pulls this phone back in step with the room; 1 outside a room */
+    val roomSpeedNudge = MutableStateFlow(1f)
     // lyrics in the notification rest while nobody can see them
     private val screenOnFlow = MutableStateFlow(true)
     private var screenReceiverRegistered = false
@@ -986,7 +993,7 @@ class MusicService :
 
     // floating, car, island lyrics and lock screen player follow the song after the app hides, so the playback thread reads their flags live
     private fun wantsFinePosition(): Boolean =
-        needsFinePositionWake || floatingLyrics?.isOpen == true || carLyrics?.isActive == true || islandLyrics?.isActive == true ||
+        needsFinePositionWake || roomMode.value || floatingLyrics?.isOpen == true || carLyrics?.isActive == true || islandLyrics?.isActive == true ||
             com.mochyy.mochymusic.ui.player.lockscreen.LockScreenController.isVisible
 
     // the session's new wrapper, with the old one let go so it can't keep a finished player alive
@@ -1243,9 +1250,11 @@ class MusicService :
         // audio fx speed and pitch go on the playing player, the equalizer and effects update live without a reload
         scope.launch {
             // a song with its own speed and pitch plays at those, every other song at audio lab's
-            combine(audioLab.playback, songTuning.all, currentMediaMetadata) { settings, tunings, metadata ->
-                tunings[metadata?.id]?.let { PlaybackParameters(it.speed, it.pitch) }
+            combine(audioLab.playback, songTuning.all, currentMediaMetadata, roomSpeedNudge) { settings, tunings, metadata, nudge ->
+                val base = tunings[metadata?.id]?.let { PlaybackParameters(it.speed, it.pitch) }
                     ?: PlaybackParameters(settings.speed, settings.pitch)
+                // the room's nudge rides on top; pitch stays, so it can't be heard
+                if (nudge == 1f) base else PlaybackParameters(base.speed * nudge, base.pitch)
             }
                 .distinctUntilChanged()
                 // a dragged slider sends dozens of steps a second; the player takes the latest one at most every SpeedApplyGapMs
@@ -1454,8 +1463,7 @@ class MusicService :
                 transport.effect = effect
             }
 
-        dataStore.data
-            .map { (it[SkipSilenceKey] ?: false) to (it[SkipSilenceInstantKey] ?: false) }
+        combine(dataStore.data, roomMode) { prefs, inRoom -> ((prefs[SkipSilenceKey] ?: false) && !inRoom) to (prefs[SkipSilenceInstantKey] ?: false) }
             .distinctUntilChanged()
             .collectLatest(scope) { (skipSilence, instantSkip) ->
                 player.skipSilenceEnabled = skipSilence
@@ -1784,6 +1792,7 @@ class MusicService :
             reverb = reverbProcessor,
             loudness = loudnessProcessor,
             eightD = eightDProcessor,
+            seatPan = com.mochyy.mochymusic.eq.audio.SeatPanAudioProcessor(),
             silence = silenceProcessor,
             haptic = hapticAudioProcessor,
             crossmix = crossmixProcessor,
@@ -2319,7 +2328,8 @@ class MusicService :
     }
 
     private fun updateNotification() {
-        mediaSession.setCustomLayout(
+        // the extra buttons stay in the overflow, as a custom layout the heart slid into next's spot whenever next was missing for a moment and a tap meant to skip liked the song
+        mediaSession.setMediaButtonPreferences(
             listOf(
                 CommandButton
                     .Builder()
@@ -2337,6 +2347,7 @@ class MusicService :
                     .setIconResId(if (currentSong.value?.song?.liked == true) R.drawable.ic_heart else R.drawable.ic_heart_outline)
                     .setSessionCommand(CommandToggleLike)
                     .setEnabled(currentSong.value != null)
+                    .setSlots(CommandButton.SLOT_OVERFLOW)
                     .build(),
                 CommandButton
                     .Builder()
@@ -2358,18 +2369,21 @@ class MusicService :
                             else -> throw IllegalStateException()
                         },
                     ).setSessionCommand(CommandToggleRepeatMode)
+                    .setSlots(CommandButton.SLOT_OVERFLOW)
                     .build(),
                 CommandButton
                     .Builder()
                     .setDisplayName(getString(if (player.shuffleModeEnabled) R.string.action_shuffle_off else R.string.action_shuffle_on))
                     .setIconResId(if (player.shuffleModeEnabled) R.drawable.shuffle_on else R.drawable.shuffle)
                     .setSessionCommand(CommandToggleShuffle)
+                    .setSlots(CommandButton.SLOT_OVERFLOW)
                     .build(),
                 CommandButton.Builder()
                     .setDisplayName(getString(R.string.start_radio))
                     .setIconResId(R.drawable.radio)
                     .setSessionCommand(CommandToggleStartRadio)
                     .setEnabled(currentSong.value != null)
+                    .setSlots(CommandButton.SLOT_OVERFLOW)
                     .build(),
             ),
         )
@@ -3302,6 +3316,11 @@ class MusicService :
             val songToToggle = currentSong.first()
             songToToggle?.let {
                 val isInLibrary = it.song.inLibrary != null
+                // a file from the phone stays in the local list while its row is there, so taking it out of the library removes it the way the song menu's remove from list does
+                if (isInLibrary && LocalSongRemoval.isPhoneFile(it.id)) {
+                    LocalSongRemoval.remove(this@MusicService, listOf(it.id))
+                    return@let
+                }
                 val token = if (isInLibrary) it.song.libraryRemoveToken else it.song.libraryAddToken
 
                 token?.let { feedbackToken ->
@@ -4493,6 +4512,17 @@ class MusicService :
         }
     }
 
+    // names the song that couldn't play, without it a song skipped or dropped from a playlist left no clue which one it was
+    private fun failedSongTitle(mediaId: String): String {
+        val title = currentMediaMetadata.value?.takeIf { it.id == mediaId }?.title
+            ?: runCatching { runBlocking(Dispatchers.IO) { database.song(mediaId).first()?.song?.title } }.getOrNull()
+        return if (title.isNullOrBlank()) {
+            getString(R.string.error_stream_unavailable_title)
+        } else {
+            getString(R.string.error_stream_unavailable_song_title, title)
+        }
+    }
+
     private fun notifyPlaybackError(title: String, message: String) {
         runCatching {
             val nm = getSystemService(NotificationManager::class.java) ?: return
@@ -4602,7 +4632,7 @@ class MusicService :
                     else -> {
                         val reason = friendlyReason(throwable)
                         if (mediaId !in listeningOnlyStreams) {
-                            notifyPlaybackError(getString(R.string.error_stream_unavailable_title), reason)
+                            notifyPlaybackError(failedSongTitle(mediaId), reason)
                         }
                         throw PlaybackException(
                             reason,
@@ -5471,9 +5501,9 @@ class MusicService :
     private fun initializeCast() {
         if (dataStore.get(com.mochyy.mochymusic.constants.EnableGoogleCastKey, true)) {
             try {
+                // defer heavy cast sdk setup until the output sheet starts discovery
                 castConnectionHandler = CastConnectionHandler(this, scope, this)
-                castConnectionHandler?.initialize()
-                timber.log.Timber.d("Google Cast initialized")
+                timber.log.Timber.d("Google Cast handler ready")
             } catch (e: Exception) {
                 timber.log.Timber.e(e, "Failed to initialize Google Cast")
             }
@@ -5674,6 +5704,11 @@ class MusicService :
             found += index
         }
         return found
+    }
+
+    /** Listen 2gather's next song, read ahead like the queue's neighbours, so switching to it doesn't wait on the network. */
+    fun warmRoomNext(mediaId: String) {
+        scope.launch(Dispatchers.IO) { runCatching { warmStart(mediaId) } }
     }
 
     // reads a song's first bytes through the player's own data source, which keeps them in the player's cache
@@ -5966,7 +6001,8 @@ class MusicService :
             uri?.scheme == "content" || uri?.scheme == "file" -> uri.toString()
             // an imported file queued by id only would otherwise be looked up on youtube
             mediaId.startsWith("LOCAL_") -> database.song(mediaId).first()?.song?.localUri
-            else -> null
+            // a download moved to local keeps its youtube id, so its file is looked up the same way
+            else -> database.song(mediaId).first()?.song?.takeIf { it.isLocal }?.localUri
         }
         if (file != null) {
             forgetModuleFacts(mediaId)
